@@ -39,36 +39,36 @@ flowchart LR
     subgraph PC[스위처 노트북]
         UI[앱 화면]
         CORE[SGE Tally 코어<br/>세션 · 입장 승인]
-        SRV[폰 서버<br/>127.0.0.1]
+        SRV[리시버 서버<br/>127.0.0.1]
         CF[cloudflared]
     end
 
     EDGE[Cloudflare<br/>trycloudflare.com]
-    PHONE[카메라맨 폰<br/>브라우저]
+    RX[리시버<br/>카메라맨 브라우저]
 
     ATEM <-->|ATEM 프로토콜 · LAN| CORE
     UI <-->|IPC| CORE
     CORE <--> SRV
     SRV <-->|HTTP · WebSocket| CF
     CF <-->|Quick Tunnel| EDGE
-    EDGE <-->|HTTPS · WebSocket · LTE| PHONE
+    EDGE <-->|HTTPS · WebSocket · LTE| RX
 ```
 
-| 구간           | 방식                         | 내용                                |
-| -------------- | ---------------------------- | ----------------------------------- |
-| ATEM ↔ 코어    | atem-connection, LAN         | PGM·PVW, 입력 목록 수신             |
-| 앱 화면 ↔ 코어 | Electron IPC                 | 상태 표시, 승인·거절, 세션 제어     |
-| 폰 서버 ↔ 폰   | WebSocket, Quick Tunnel 경유 | 입장 요청, 탈리 전송, 지연시간 측정 |
+| 구간                 | 방식                         | 내용                                |
+| -------------------- | ---------------------------- | ----------------------------------- |
+| ATEM ↔ 코어          | atem-connection, LAN         | PGM·PVW, 입력 목록 수신             |
+| 앱 화면 ↔ 코어       | Electron IPC                 | 상태 표시, 승인·거절, 세션 제어     |
+| 리시버 서버 ↔ 리시버 | WebSocket, Quick Tunnel 경유 | 입장 요청, 탈리 전송, 지연시간 측정 |
 
-- 폰 서버는 loopback에만 바인딩, 외부 접근은 터널로 일원화
+- 리시버 서버는 loopback에만 바인딩, 외부 접근은 터널로 일원화
 - 접속 URL에 세션 키 포함, 세션마다 새로 발급
 
 ### 입장 승인 시퀀스
 
 ```mermaid
 sequenceDiagram
-    participant P as 폰
-    participant S as 폰 서버
+    participant P as 리시버
+    participant S as 리시버 서버
     participant A as 스위처 앱
 
     P->>S: WebSocket 연결, 세션 키

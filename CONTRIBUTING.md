@@ -35,14 +35,14 @@ npm run format:check   # 코드 스타일
 
 ## 코드 구조
 
-| 경로            | 역할                                    |
-| --------------- | --------------------------------------- |
-| `src/shared/`   | 폰 ↔ 서버 프로토콜, 상태 타입, IPC 정의 |
-| `src/core/`     | 세션, 입장 승인, 폰 서버, 스위처, 터널  |
-| `src/app/`      | Electron main·preload, 앱 화면          |
-| `src/receiver/` | 폰 웹 클라이언트                        |
-| `src/cli.ts`    | CLI                                     |
-| `test/`         | Vitest                                  |
+| 경로            | 역할                                        |
+| --------------- | ------------------------------------------- |
+| `src/shared/`   | 리시버 ↔ 서버 프로토콜, 상태 타입, IPC 정의 |
+| `src/core/`     | 세션, 입장 승인, 리시버 서버, 스위처, 터널  |
+| `src/app/`      | Electron main·preload, 앱 화면              |
+| `src/receiver/` | 리시버 웹 클라이언트                        |
+| `src/cli.ts`    | CLI                                         |
+| `test/`         | Vitest                                      |
 
 ## 코드 규칙
 
