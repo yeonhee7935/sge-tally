@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'"
+    />
+    <title>SGE Tally</title>
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <!-- 1. 연결 화면 -->
+    <section id="connect" class="screen">
+      <div class="connect-box">
+        <h1>SGE Tally</h1>
+        <form id="connect-form">
+          <label for="ip">ATEM IP</label>
+          <div class="row">
+            <input
+              id="ip"
+              type="text"
+              inputmode="decimal"
+              placeholder="192.168.10.240"
+              autocomplete="off"
+              spellcheck="false"
+              required
+            />
+            <button id="connect-btn" type="submit" class="primary">연결</button>
+          </div>
+        </form>
+        <div id="connect-error" class="error" hidden>
+          <strong>ATEM에 연결하지 못했어요.</strong>
+          <ul>
+            <li>IP가 맞는지 ATEM Software Control의 네트워크 설정에서 확인하세요.</li>
+            <li>
+              <span id="permission-hint">맥이 이 앱의 로컬 네트워크 접근을 막고 있을 수 있어요.</span>
+              <button id="open-settings" type="button" class="link">설정 열기</button>
+            </li>
+          </ul>
+        </div>
+      </div>
+      <button id="demo-btn" type="button" class="link demo">ATEM 없이 데모 모드로 시작</button>
+    </section>
+
+    <!-- 2. 방송 화면 -->
+    <section id="live" class="screen" hidden>
+      <header>
+        <div class="chips">
+          <span id="chip-switcher" class="chip"></span>
+          <span id="chip-tunnel" class="chip"></span>
+          <span id="chip-phones" class="chip plain"></span>
+        </div>
+        <button id="end-btn" type="button" class="danger">탈리 종료</button>
+      </header>
+
+      <div id="banners"></div>
+
+      <main>
+        <div class="col-left">
+          <section class="panel">
+            <h2>외부 접속</h2>
+            <div class="qr-wrap">
+              <div id="qr" class="qr"><span>외부 접속 준비 중...</span></div>
+              <div class="qr-side">
+                <p>QR을 찍거나 링크를 열면 접속돼요.</p>
+                <code id="link">준비 중</code>
+                <button id="copy-btn" type="button" disabled>링크 복사</button>
+                <span id="copied" class="copied" hidden>복사했어요</span>
+              </div>
+            </div>
+          </section>
+
+          <section class="panel">
+            <h2>입력 상태</h2>
+            <div id="inputs" class="inputs"></div>
+          </section>
+        </div>
+
+        <section class="panel col-right">
+          <h2>접속 기기</h2>
+          <div id="phones" class="phones"></div>
+        </section>
+      </main>
+    </section>
+
+    <script src="renderer.js"></script>
+  </body>
+</html>

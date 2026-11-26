@@ -1,0 +1,99 @@
+{
+  "name": "tally",
+  "version": "1.0.0",
+  "description": "SGETally: ATEM 탈리를 폰으로",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "watch": "node scripts/build.mjs --watch",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "check": "npm run typecheck && npm test",
+    "app": "npm run build && electron .",
+    "cli": "npm run build && node out/cli.js",
+    "demo": "npm run build && node out/cli.js --demo",
+    "smoke": "npm run build && electron scripts/smoke.js",
+    "postinstall": "node scripts/fetch-cloudflared.js",
+    "dist:mac": "npm run check && npm run build && node scripts/fetch-cloudflared.js --all && electron-builder --mac",
+    "dist:win": "npm run check && npm run build && node scripts/fetch-cloudflared.js --all && electron-builder --win",
+    "format": "prettier --write .",
+    "format:check": "prettier --check ."
+  },
+  "type": "commonjs",
+  "dependencies": {
+    "atem-connection": "^3.11.1",
+    "qrcode": "^1.5.4",
+    "ws": "^8.23.0"
+  },
+  "private": true,
+  "devDependencies": {
+    "@types/node": "^26.6.11",
+    "@types/qrcode": "^1.5.6",
+    "@types/ws": "^8.18.2",
+    "electron": "^45.5.0",
+    "electron-builder": "^26.18.0",
+    "esbuild": "^0.28.2",
+    "prettier": "^3.10.1",
+    "typescript": "^7.0.2",
+    "vitest": "^5.1.2"
+  },
+  "main": "out/main.js",
+  "build": {
+    "appId": "local.sgetally.app",
+    "productName": "SGE Tally",
+    "artifactName": "SGE-Tally-${version}-${os}-${arch}.${ext}",
+    "directories": {
+      "output": "dist"
+    },
+    "files": [
+      "out/**",
+      "!out/**/*.map",
+      "package.json"
+    ],
+    "mac": {
+      "target": [
+        {
+          "target": "dmg",
+          "arch": [
+            "arm64",
+            "x64"
+          ]
+        }
+      ],
+      "category": "public.app-category.video",
+      "identity": "-",
+      "extraResources": [
+        {
+          "from": "bin/darwin-${arch}",
+          "to": "bin"
+        }
+      ],
+      "extendInfo": {
+        "NSLocalNetworkUsageDescription": "ATEM 스위처에 연결해 PGM·Preview 상태를 읽기 위해 필요해요."
+      },
+      "hardenedRuntime": false
+    },
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "extraResources": [
+        {
+          "from": "bin/win32-x64",
+          "to": "bin"
+        }
+      ]
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "shortcutName": "SGE Tally",
+      "uninstallDisplayName": "SGE Tally"
+    },
+    "npmRebuild": false
+  }
+}

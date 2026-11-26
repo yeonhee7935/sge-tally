@@ -1,0 +1,353 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="theme-color" content="#000000" />
+    <title>SGE Tally</title>
+    <style>
+      * {
+        box-sizing: border-box;
+        margin: 0;
+        padding: 0;
+      }
+      html,
+      body {
+        height: 100%;
+        background: #000;
+        color: #fff;
+        font-family: -apple-system, system-ui, sans-serif;
+        overflow: hidden;
+        -webkit-user-select: none;
+        user-select: none;
+      }
+      [hidden] {
+        display: none !important;
+      }
+      .screen {
+        position: fixed;
+        inset: 0;
+      }
+
+      /* 1. 시작 화면 */
+      #start {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 20px;
+        padding: 24px;
+        text-align: center;
+      }
+      #start h1 {
+        font-size: 28px;
+      }
+      #start p {
+        opacity: 0.65;
+        font-size: 15px;
+        line-height: 1.5;
+      }
+      #join-form {
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+        width: 100%;
+        max-width: 320px;
+      }
+      #name {
+        background: #1a1a1a;
+        color: #fff;
+        border: 1px solid #444;
+        border-radius: 14px;
+        padding: 16px;
+        font-size: 20px;
+        text-align: center;
+        -webkit-user-select: text;
+        user-select: text;
+      }
+      #name:focus {
+        outline: 2px solid #fff;
+        outline-offset: -1px;
+      }
+      #join-btn {
+        background: #fff;
+        color: #000;
+        border: 0;
+        border-radius: 14px;
+        padding: 18px;
+        font-size: 20px;
+        font-weight: 700;
+      }
+      #join-btn:disabled {
+        opacity: 0.4;
+      }
+      #start-status {
+        font-size: 14px;
+        opacity: 0.6;
+        min-height: 20px;
+      }
+
+      /* 1-1. 수락 대기 */
+      #waiting {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 16px;
+        padding: 24px;
+        text-align: center;
+      }
+      #waiting-name {
+        font-size: 28px;
+        max-width: 100%;
+        overflow-wrap: anywhere;
+      }
+      #waiting p {
+        opacity: 0.65;
+        font-size: 15px;
+      }
+      #waiting-status {
+        font-size: 14px;
+        color: #ffd000;
+        min-height: 20px;
+      }
+      #cancel-btn {
+        margin-top: 12px;
+        background: none;
+        color: #fff;
+        opacity: 0.7;
+        border: 1px solid #444;
+        border-radius: 10px;
+        padding: 12px 32px;
+        font-size: 15px;
+      }
+      .spinner {
+        width: 36px;
+        height: 36px;
+        border: 3px solid #333;
+        border-top-color: #fff;
+        border-radius: 50%;
+        animation: spin 1s linear infinite;
+      }
+      @keyframes spin {
+        to {
+          transform: rotate(360deg);
+        }
+      }
+
+      /* 2. 카메라 선택 */
+      #picker {
+        background: #111;
+        padding: calc(env(safe-area-inset-top) + 24px) 20px calc(env(safe-area-inset-bottom) + 24px);
+        overflow-y: auto;
+      }
+      #picker h1 {
+        font-size: 22px;
+        margin-bottom: 6px;
+      }
+      #picker > p {
+        font-size: 14px;
+        opacity: 0.6;
+        margin-bottom: 20px;
+      }
+      #list {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+        gap: 10px;
+      }
+      #list button {
+        background: #262626;
+        color: #fff;
+        border: 0;
+        border-radius: 12px;
+        padding: 18px 14px;
+        text-align: left;
+      }
+      #list button.on {
+        outline: 2px solid #fff;
+      }
+      #list .num {
+        display: block;
+        font-size: 28px;
+        font-weight: 800;
+        line-height: 1;
+      }
+      #list .vw {
+        display: block;
+        font-size: 12px;
+        margin-top: 6px;
+        color: #ffd27a;
+      }
+      #picker-close {
+        margin-top: 24px;
+        background: none;
+        color: #fff;
+        opacity: 0.7;
+        border: 1px solid #444;
+        border-radius: 10px;
+        padding: 12px 18px;
+        font-size: 15px;
+        width: 100%;
+      }
+
+      /* 3. 탈리 화면 */
+      #tally {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        transition: background 0.08s;
+        padding: 24px;
+        text-align: center;
+      }
+      #tally.program {
+        background: #e0001b;
+      }
+      #tally.preview {
+        background: #00a845;
+      }
+      #tally.idle {
+        background: #000;
+      }
+      #tally.offline {
+        background: #4a4a4a;
+      }
+      #tally.ended {
+        background: #000;
+      }
+      #label {
+        font-size: 26vmin;
+        font-weight: 800;
+        line-height: 1;
+      }
+      /* 숫자는 화면 정가운데에 고정하고, 상태 문구는 그 아래 정해진 자리에 둔다 (문구가 바뀌어도 숫자가 움직이지 않게) */
+      #status {
+        position: absolute;
+        left: 24px;
+        right: 24px;
+        top: calc(50% + 17vmin);
+        font-size: 7vmin;
+        font-weight: 800;
+        letter-spacing: 0.05em;
+      }
+      #tally.offline #status,
+      #tally.ended #status {
+        font-size: 5vmin;
+        letter-spacing: 0;
+        font-weight: 700;
+      }
+      #me {
+        position: fixed;
+        top: calc(env(safe-area-inset-top) + 12px);
+        left: 12px;
+        max-width: calc(100% - 150px);
+        background: rgba(0, 0, 0, 0.35);
+        border-radius: 8px;
+        padding: 8px 12px;
+        font-size: 14px;
+        font-weight: 700;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      #change {
+        position: fixed;
+        top: calc(env(safe-area-inset-top) + 12px);
+        right: 12px;
+        background: rgba(0, 0, 0, 0.35);
+        color: #fff;
+        border: 0;
+        border-radius: 8px;
+        padding: 8px 12px;
+        font-size: 14px;
+      }
+      /* 아래 줄: 왼쪽 지연 시간, 오른쪽 지금 PGM·PVW 카메라 */
+      #bottom {
+        position: fixed;
+        left: 12px;
+        right: 12px;
+        bottom: calc(env(safe-area-inset-bottom) + 12px);
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 8px;
+        font-size: 13px;
+      }
+      #meta {
+        opacity: 0.65;
+      }
+      #meta.slow {
+        color: #ffd000;
+        opacity: 1;
+        font-weight: 700;
+      }
+      #now {
+        display: flex;
+        gap: 6px;
+      }
+      #now span {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        background: rgba(0, 0, 0, 0.35);
+        border-radius: 8px;
+        padding: 6px 10px;
+        font-weight: 700;
+      }
+      #now span::before {
+        content: '';
+        width: 8px;
+        height: 8px;
+        border-radius: 50%;
+      }
+      #now .pgm::before {
+        background: #ff2a43;
+        box-shadow: 0 0 0 1.5px #fff;
+      }
+      #now .pvw::before {
+        background: #19d36b;
+        box-shadow: 0 0 0 1.5px #fff;
+      }
+    </style>
+  </head>
+  <body>
+    <section id="start" class="screen">
+      <h1>SGE Tally</h1>
+      <p>이름을 적고 입장을 요청하세요.<br />스위처가 수락하면 탈리가 시작돼요.</p>
+      <form id="join-form">
+        <input id="name" type="text" maxlength="20" placeholder="이름" autocomplete="name" enterkeyhint="go" />
+        <button id="join-btn" type="submit" disabled>입장 요청</button>
+      </form>
+      <div id="start-status">연결 중...</div>
+    </section>
+
+    <section id="waiting" class="screen" hidden>
+      <div class="spinner"></div>
+      <h1 id="waiting-name"></h1>
+      <p>스위처의 수락을 기다리는 중이에요.</p>
+      <div id="waiting-status"></div>
+      <button id="cancel-btn">취소</button>
+    </section>
+
+    <section id="picker" class="screen" hidden>
+      <h1>담당 카메라 선택</h1>
+      <p>스위처 입력 번호를 고르세요.</p>
+      <div id="list"></div>
+      <button id="picker-close" hidden>닫기</button>
+    </section>
+
+    <section id="tally" class="screen offline" hidden>
+      <div id="me"></div>
+      <div id="label">–</div>
+      <div id="status"></div>
+      <button id="change">카메라 변경</button>
+      <div id="bottom">
+        <div id="meta"></div>
+        <div id="now"></div>
+      </div>
+    </section>
+
+    <script src="phone.js"></script>
+  </body>
+</html>
