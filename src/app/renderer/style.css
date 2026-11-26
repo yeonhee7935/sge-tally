@@ -24,6 +24,9 @@ body {
     14px/1.5 -apple-system,
     system-ui,
     sans-serif;
+  /* 한글은 단어 중간에서 줄을 바꾸지 않는다. 너무 긴 단어만 예외로 끊는다 */
+  word-break: keep-all;
+  overflow-wrap: break-word;
 }
 [hidden] {
   display: none !important;
@@ -81,7 +84,19 @@ h2 {
 }
 .connect-box h1 {
   font-size: 28px;
-  margin-bottom: 6px;
+  margin-bottom: 32px;
+}
+.title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+/* 아이콘 이미지는 둘레에 투명 여백(빛 번짐)이 있어서, 심볼 왼쪽 끝이 아래 입력칸과 맞도록 당긴다 */
+.title .logo {
+  width: 52px;
+  height: 52px;
+  margin-left: -10px;
+  flex: none;
 }
 .sub {
   color: var(--muted);
@@ -96,6 +111,15 @@ label {
 .row {
   display: flex;
   gap: 8px;
+}
+/* 버튼 문구가 연결 ↔ ATEM 찾는 중... 으로 바뀌어도 입력칸 폭이 그대로이도록 고정 */
+.row input {
+  min-width: 0;
+}
+#connect-btn {
+  flex: none;
+  width: 132px;
+  white-space: nowrap;
 }
 input {
   flex: 1;
@@ -352,12 +376,12 @@ main {
   color: var(--muted);
 }
 
-.phones {
+.receivers {
   display: flex;
   flex-direction: column;
   gap: 8px;
 }
-.phone {
+.receiver {
   padding: 12px 14px;
   background: #222;
   border: 1px solid var(--line);
@@ -366,30 +390,30 @@ main {
   flex-direction: column;
   gap: 6px;
 }
-.phone.pending {
+.receiver.pending {
   border-color: #4a4a4a;
   background: #262626;
 }
-.phone .top,
-.phone .bottom {
+.receiver .top,
+.receiver .bottom {
   display: flex;
   align-items: center;
   gap: 10px;
   min-width: 0;
 }
-.phone .name {
+.receiver .name {
   font-weight: 700;
   min-width: 0;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.phone .cam {
+.receiver .cam {
   color: var(--muted);
   font-size: 13px;
   min-height: 18px;
 }
-.phone .rtt {
+.receiver .rtt {
   margin-left: auto;
   flex: none;
   font:
@@ -398,28 +422,28 @@ main {
     monospace;
   color: var(--text);
 }
-.phone .rtt.slow {
+.receiver .rtt.slow {
   color: #ffd000;
   font-weight: 700;
 }
-.phone .rtt.lost {
+.receiver .rtt.lost {
   color: #ff5a6a;
   font:
     600 12px -apple-system,
     system-ui,
     sans-serif;
 }
-.phone .actions {
+.receiver .actions {
   margin-left: auto;
   display: flex;
   gap: 6px;
   flex: none;
 }
-.phone .actions button {
+.receiver .actions button {
   padding: 5px 12px;
   font-size: 13px;
 }
-.phone .actions .accept {
+.receiver .actions .accept {
   background: #f2f2f2;
   color: #111;
   font-weight: 700;

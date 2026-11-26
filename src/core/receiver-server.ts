@@ -1,4 +1,4 @@
-// 폰용 웹 서버: 폰 페이지를 내려주고, WebSocket 연결을 PhoneRoom에 넘긴다.
+// 폰용 웹 서버: 폰 페이지를 내려주고, WebSocket 연결을 ReceiverRoom에 넘긴다.
 // 이 컴퓨터 안(127.0.0.1)에서만 열고, 폰은 터널을 거쳐서만 들어온다.
 
 import http from 'node:http'
@@ -7,7 +7,7 @@ import path from 'node:path'
 import crypto from 'node:crypto'
 import { WebSocketServer, type WebSocket } from 'ws'
 import { CLOSE_ENDED, CLOSE_INVALID_KEY, SILENT_MS, type ServerMessage } from '../shared/protocol'
-import type { PhoneRoom } from './phone-room'
+import type { ReceiverRoom } from './receiver-room'
 
 const SWEEP_MS = 2000
 const MAX_PAYLOAD = 4096
@@ -16,15 +16,15 @@ const MAX_PAYLOAD = 4096
 const FILES: Record<string, string> = {
   '/': 'index.html',
   '/index.html': 'index.html',
-  '/phone.js': 'phone.js',
+  '/receiver.js': 'receiver.js',
 }
 const TYPES: Record<string, string> = {
   '.html': 'text/html; charset=utf-8',
   '.js': 'text/javascript; charset=utf-8',
 }
 
-export interface PhoneServerOptions {
-  phoneDir: string // 빌드된 폰 페이지 폴더 (index.html, phone.js)
+export interface ReceiverServerOptions {
+  receiverDir: string // 빌드된 폰 페이지 폴더 (index.html, receiver.js)
   key?: string // 접속 키. 정하지 않으면 새로 만든다
   silentMs?: number // 이만큼 메시지가 없으면 연결을 끊는다 (기본 SILENT_MS, 테스트에서 줄인다)
   sweepMs?: number
@@ -32,7 +32,7 @@ export interface PhoneServerOptions {
 
 type TrackedSocket = WebSocket & { lastSeen: number }
 
-export class PhoneServer {
+export class ReceiverServer {
   readonly key: string
   private http: http.Server | null = null
   private wss: WebSocketServer | null = null
@@ -40,8 +40,8 @@ export class PhoneServer {
   private _port: number | null = null
 
   constructor(
-    private readonly room: PhoneRoom,
-    private readonly opts: PhoneServerOptions,
+    private readonly room: ReceiverRoom,
+    private readonly opts: ReceiverServerOptions,
   ) {
     this.key = opts.key ?? crypto.randomBytes(4).toString('hex')
   }
@@ -107,7 +107,7 @@ export class PhoneServer {
       res.end()
       return
     }
-    const full = path.join(this.opts.phoneDir, file)
+    const full = path.join(this.opts.receiverDir, file)
     res.writeHead(200, { 'Content-Type': TYPES[path.extname(file)], 'Cache-Control': 'no-store' })
     fs.createReadStream(full)
       .on('error', () => res.end())

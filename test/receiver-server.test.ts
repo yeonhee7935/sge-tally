@@ -5,8 +5,8 @@ import os from 'node:os'
 import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import WebSocket from 'ws'
-import { PhoneRoom } from '../src/core/phone-room'
-import { PhoneServer } from '../src/core/phone-server'
+import { ReceiverRoom } from '../src/core/receiver-room'
+import { ReceiverServer } from '../src/core/receiver-server'
 import { CLOSE_ENDED, CLOSE_INVALID_KEY, type ServerMessage } from '../src/shared/protocol'
 
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms))
@@ -22,33 +22,33 @@ function client(url: string) {
   return { ws, msgs, opened, closed, send, access }
 }
 
-describe('PhoneServer', () => {
-  let room: PhoneRoom
-  let server: PhoneServer
-  let phoneDir: string
+describe('ReceiverServer', () => {
+  let room: ReceiverRoom
+  let server: ReceiverServer
+  let receiverDir: string
   let base: string
 
   beforeEach(async () => {
-    phoneDir = fs.mkdtempSync(path.join(os.tmpdir(), 'tally-phone-'))
-    fs.writeFileSync(path.join(phoneDir, 'index.html'), '<p>phone</p>')
-    fs.writeFileSync(path.join(phoneDir, 'phone.js'), 'console.log(1)')
-    room = new PhoneRoom()
+    receiverDir = fs.mkdtempSync(path.join(os.tmpdir(), 'tally-receiver-'))
+    fs.writeFileSync(path.join(receiverDir, 'index.html'), '<p>receiver</p>')
+    fs.writeFileSync(path.join(receiverDir, 'receiver.js'), 'console.log(1)')
+    room = new ReceiverRoom()
     room.setSwitcher({ connected: true, tally: { program: [1], preview: [2], inputs: [] } })
-    server = new PhoneServer(room, { phoneDir, silentMs: 300, sweepMs: 100 })
+    server = new ReceiverServer(room, { receiverDir, silentMs: 300, sweepMs: 100 })
     const port = await server.listen()
     base = `127.0.0.1:${port}`
   })
 
   afterEach(async () => {
     await server.close()
-    fs.rmSync(phoneDir, { recursive: true, force: true })
+    fs.rmSync(receiverDir, { recursive: true, force: true })
   })
 
   it('폰 페이지와 스크립트를 내려주고, 그 밖의 경로는 404', async () => {
     const page = await fetch(`http://${base}/?key=x`)
     expect(page.headers.get('content-type')).toContain('text/html')
-    expect(await page.text()).toBe('<p>phone</p>')
-    expect((await fetch(`http://${base}/phone.js`)).headers.get('content-type')).toContain('javascript')
+    expect(await page.text()).toBe('<p>receiver</p>')
+    expect((await fetch(`http://${base}/receiver.js`)).headers.get('content-type')).toContain('javascript')
     expect((await fetch(`http://${base}/../package.json`)).status).toBe(404)
     expect((await fetch(`http://${base}/health`)).status).toBe(200)
   })
@@ -91,7 +91,7 @@ describe('PhoneServer', () => {
     room.approve('A')
     await c.closed // silentMs(300ms) 동안 아무것도 보내지 않음
     await wait(30)
-    expect(room.status().phones[0].state).toBe('lost')
+    expect(room.status().receivers[0].state).toBe('lost')
   })
 
   it('종료하면 수락 대기 중인 폰까지 ended(4002)를 받는다', async () => {

@@ -29,7 +29,7 @@ async function main() {
   }
 
   const session = new Session(source, {
-    phoneDir: path.join(OUT_DIR, 'phone'),
+    receiverDir: path.join(OUT_DIR, 'receiver'),
     tunnel: (port) => new QuickTunnel({ port, binDir: path.join(OUT_DIR, '..', 'bin') }),
   })
   session.on('log', (m) => console.log(m))
@@ -56,7 +56,7 @@ async function main() {
       else if (st.tunnel.state === 'error') console.log(`터널 문제: ${st.tunnel.error}`)
     }
 
-    const pending = st.phones.filter((p) => p.state === 'pending')
+    const pending = st.receivers.filter((p) => p.state === 'pending')
     for (const p of pending) {
       if (pendingNo.has(p.id)) continue
       pendingNo.set(p.id, nextNo)

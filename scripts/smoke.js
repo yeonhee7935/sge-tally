@@ -21,6 +21,8 @@ const js = (win, code) => win.webContents.executeJavaScript(code)
 app.whenReady().then(async () => {
   await wait(1500)
   const win = BrowserWindow.getAllWindows()[0]
+  // 다른 창에 가려지면 macOS가 그리기를 멈춰 캡처가 이전 화면으로 남는다
+  win.webContents.setBackgroundThrottling(false)
   await shot(win, '1-connect')
 
   // 연결 실패 화면 (응답 없는 IP)
@@ -67,34 +69,34 @@ app.whenReady().then(async () => {
     ws.on('close', () => clearInterval(t))
   }
   await wait(2500)
-  await shot(win, '5-live-phones')
+  await shot(win, '5-live-receivers')
 
   // 폰 화면 (아이폰 크기 창)
-  const phone = new BrowserWindow({ width: 390, height: 760, show: false })
-  await phone.loadURL(`http://127.0.0.1:${local}/?key=${key}`)
+  const receiver = new BrowserWindow({ width: 390, height: 760, show: false })
+  await receiver.loadURL(`http://127.0.0.1:${local}/?key=${key}`)
   await wait(1000)
-  await shot(phone, '6-phone-start')
+  await shot(receiver, '6-receiver-start')
   await js(
-    phone,
+    receiver,
     `document.getElementById('name').value='정수아'; document.getElementById('name').dispatchEvent(new Event('input')); document.getElementById('join-btn').click()`,
   )
   await wait(500)
-  await shot(phone, '6b-phone-waiting')
+  await shot(receiver, '6b-receiver-waiting')
   await shot(win, '6c-live-pending')
-  const pending = session.status().phones.find((p) => p.name === '정수아')
+  const pending = session.status().receivers.find((p) => p.name === '정수아')
   session.approve(pending.id)
   await wait(500)
-  await shot(phone, '7-phone-picker')
-  await js(phone, `document.querySelector('#list button:nth-child(3)').click()`)
-  for (const name of ['8-phone-tally-a', '9-phone-tally-b', '10-phone-tally-c']) {
+  await shot(receiver, '7-receiver-picker')
+  await js(receiver, `document.querySelector('#list button:nth-child(3)').click()`)
+  for (const name of ['8-receiver-tally-a', '9-receiver-tally-b', '10-receiver-tally-c']) {
     await wait(3000)
-    await shot(phone, name)
+    await shot(receiver, name)
   }
-  await shot(win, '11-live-with-phone')
+  await shot(win, '11-live-with-receiver')
 
   // 탈리 종료 (폰이 붙어 있으면 확인 창이 떠서 자동 점검이 멈추므로 서버를 직접 끈다)
   await forSmoke.stop()
   await wait(800)
-  await shot(phone, '12-phone-ended')
+  await shot(receiver, '12-receiver-ended')
   app.exit(0)
 })

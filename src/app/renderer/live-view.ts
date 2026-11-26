@@ -1,6 +1,6 @@
 // 방송 화면: 상단 상태 칩, 알림 띠, QR, 입력 상태, 접속 기기.
 
-import type { AppStatus, PhoneRow, TunnelError } from '../../shared/status'
+import type { AppStatus, ReceiverRow, TunnelError } from '../../shared/status'
 import { $, api, el, EYE_ICON } from './dom'
 
 const TUNNEL_ERRORS: Record<TunnelError, string> = {
@@ -27,7 +27,7 @@ export function renderLive(s: AppStatus) {
   renderBanners(s)
   renderQr(s)
   renderInputs(s)
-  renderPhones(s.phones)
+  renderReceivers(s.receivers)
 }
 
 export function clearLive() {
@@ -51,11 +51,11 @@ function renderChips(s: AppStatus) {
   else chip($('chip-tunnel'), 'bad', '외부 접속 안 됨')
 
   // 폰 수는 상태가 아니라 정보라 색 점 없이 표시한다
-  const phones = $('chip-phones')
-  phones.className = 'chip plain'
-  phones.title = `접속 기기 ${s.onlinePhones}대`
-  phones.innerHTML = EYE_ICON
-  phones.append(String(s.onlinePhones))
+  const receivers = $('chip-receivers')
+  receivers.className = 'chip plain'
+  receivers.title = `접속 기기 ${s.onlineReceivers}대`
+  receivers.innerHTML = EYE_ICON
+  receivers.append(String(s.onlineReceivers))
 }
 
 function renderBanners(s: AppStatus) {
@@ -123,16 +123,16 @@ function renderInputs(s: AppStatus) {
 }
 
 // 접속 기기: 수락 전 요청이 맨 위, 그다음 수락된 폰 (순서는 서버가 정한다)
-function renderPhones(rows: PhoneRow[]) {
-  const phones = $('phones')
-  phones.replaceChildren()
-  if (!rows.length) phones.append(el('p', 'empty', '아직 접속한 기기가 없어요.'))
-  for (const p of rows) phones.append(phoneCard(p))
+function renderReceivers(rows: ReceiverRow[]) {
+  const receivers = $('receivers')
+  receivers.replaceChildren()
+  if (!rows.length) receivers.append(el('p', 'empty', '아직 접속한 기기가 없어요.'))
+  for (const p of rows) receivers.append(receiverCard(p))
 }
 
 // 카드 한 장: 윗줄 이름(수락 전이면 수락·거절 버튼), 아랫줄 카메라 + 지연 시간
-function phoneCard(p: PhoneRow): HTMLElement {
-  const card = el('div', `phone ${p.state}`)
+function receiverCard(p: ReceiverRow): HTMLElement {
+  const card = el('div', `receiver ${p.state}`)
   const top = el('div', 'top')
   top.append(el('span', 'name', p.name))
   card.append(top)

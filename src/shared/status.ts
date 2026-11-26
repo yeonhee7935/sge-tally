@@ -11,22 +11,22 @@ export interface SwitcherInfo {
 }
 
 // pending: 수락 대기, ok: 정상, slow: 느림, lost: 끊김
-export type PhoneRowState = 'pending' | 'ok' | 'slow' | 'lost'
+export type ReceiverRowState = 'pending' | 'ok' | 'slow' | 'lost'
 
-export interface PhoneRow {
+export interface ReceiverRow {
   id: string
   name: string
   camera: InputId | null
   rtt: number | null
-  state: PhoneRowState
+  state: ReceiverRowState
 }
 
 export interface RoomStatus {
   tally: TallyState
   viewers: Record<string, string[]> // 카메라 번호 -> 보고 있는 사람 이름
-  phones: PhoneRow[] // 수락 대기가 먼저, 그다음 카메라 순서
-  onlinePhones: number // 수락됐고 연결된 폰 수
-  pendingPhones: number
+  receivers: ReceiverRow[] // 수락 대기가 먼저, 그다음 카메라 순서
+  onlineReceivers: number // 수락됐고 연결된 폰 수
+  pendingReceivers: number
 }
 
 export type TunnelState = 'starting' | 'open' | 'error' | 'stopped'

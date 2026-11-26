@@ -21,6 +21,9 @@
         overflow: hidden;
         -webkit-user-select: none;
         user-select: none;
+        /* 한글은 단어 중간에서 줄을 바꾸지 않는다. 너무 긴 단어만 예외로 끊는다 */
+        word-break: keep-all;
+        overflow-wrap: break-word;
       }
       [hidden] {
         display: none !important;
@@ -348,6 +351,6 @@
       </div>
     </section>
 
-    <script src="phone.js"></script>
+    <script src="receiver.js"></script>
   </body>
 </html>

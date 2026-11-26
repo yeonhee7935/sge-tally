@@ -5,7 +5,7 @@ import {
   CLOSE_INVALID_KEY,
   PING_EVERY_MS,
   SILENT_MS,
-  type PhoneMessage,
+  type ReceiverMessage,
   type ServerMessage,
 } from '../shared/protocol'
 
@@ -20,7 +20,7 @@ export interface SocketHandlers {
   rtt(ms: number): void
 }
 
-export class PhoneSocket {
+export class ReceiverSocket {
   private ws: WebSocket | null = null
   private lastPong = 0
   private rtt: number | null = null
@@ -47,7 +47,7 @@ export class PhoneSocket {
     return this.ws?.readyState === WebSocket.OPEN
   }
 
-  send(msg: PhoneMessage) {
+  send(msg: ReceiverMessage) {
     if (this.ws?.readyState === WebSocket.OPEN) this.ws.send(JSON.stringify(msg))
   }
 

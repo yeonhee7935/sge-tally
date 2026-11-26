@@ -1,34 +1,34 @@
 // 접속한 폰 관리: 입장 요청·수락·거절, 담당 카메라, 끊김, 탈리 상태 전달.
-// 네트워크를 모른다. 폰 하나는 PhoneLink(보내기·끊기)로만 다루므로 소켓 없이 테스트할 수 있다.
+// 네트워크를 모른다. 폰 하나는 ReceiverLink(보내기·끊기)로만 다루므로 소켓 없이 테스트할 수 있다.
 
 import { EventEmitter } from 'node:events'
 import {
   EMPTY_TALLY,
   SLOW_MS,
-  parsePhoneMessage,
+  parseReceiverMessage,
   type InputId,
   type ServerMessage,
   type StateMessage,
 } from '../shared/protocol'
-import type { PhoneRow, RoomStatus } from '../shared/status'
+import type { ReceiverRow, RoomStatus } from '../shared/status'
 import type { SwitcherSnapshot } from './switcher/source'
 
 export const LOST_KEEP_MS = 30000 // 끊긴 폰을 목록에 남겨 두는 시간
 const RTT_REPORT_DELTA = 20 // 지연이 이만큼 바뀔 때만 앱 화면을 갱신한다
 
-// 폰 연결 하나. phone-server가 WebSocket으로 만들어 넘긴다
-export interface PhoneLink {
+// 폰 연결 하나. receiver-server가 WebSocket으로 만들어 넘긴다
+export interface ReceiverLink {
   send(msg: ServerMessage): void
   terminate(): void
 }
 
-// phone-server가 받은 메시지와 연결 종료를 알려 주는 창구
-export interface PhoneConnection {
+// receiver-server가 받은 메시지와 연결 종료를 알려 주는 창구
+export interface ReceiverConnection {
   receive(raw: unknown): void
   close(): void
 }
 
-interface Phone {
+interface Receiver {
   id: string
   name: string
   approved: boolean // false: 수락 대기. 연결이 끊기면 바로 지운다
@@ -37,15 +37,15 @@ interface Phone {
   online: boolean
   lostAt: number | null
   requestedAt: number
-  link: PhoneLink
+  link: ReceiverLink
 }
 
-export interface PhoneRoomEvents {
+export interface ReceiverRoomEvents {
   change: [] // 앱 화면에 보여 줄 내용이 바뀜
 }
 
-export class PhoneRoom extends EventEmitter<PhoneRoomEvents> {
-  private readonly phones = new Map<string, Phone>()
+export class ReceiverRoom extends EventEmitter<ReceiverRoomEvents> {
+  private readonly receivers = new Map<string, Receiver>()
   private readonly approvedNames = new Map<string, string>() // 이번 방송에서 수락한 폰 id -> 이름
   private switcher: SwitcherSnapshot = { connected: false, tally: EMPTY_TALLY }
 
@@ -65,7 +65,7 @@ export class PhoneRoom extends EventEmitter<PhoneRoomEvents> {
   // ---- 스위처 쪽 조작 ----
 
   approve(id: string) {
-    const p = this.phones.get(id)
+    const p = this.receivers.get(id)
     if (!p || p.approved) return
     p.approved = true
     this.approvedNames.set(id, p.name)
@@ -75,9 +75,9 @@ export class PhoneRoom extends EventEmitter<PhoneRoomEvents> {
   }
 
   reject(id: string) {
-    const p = this.phones.get(id)
+    const p = this.receivers.get(id)
     if (!p || p.approved) return
-    this.phones.delete(id)
+    this.receivers.delete(id)
     p.link.send({ type: 'access', status: 'rejected' })
     this.emit('change')
   }
@@ -85,9 +85,9 @@ export class PhoneRoom extends EventEmitter<PhoneRoomEvents> {
   // 오래 끊긴 폰을 목록에서 뺀다. 수락 기록은 남아서 다시 들어오면 바로 입장한다
   sweep() {
     let changed = false
-    for (const [id, p] of this.phones) {
+    for (const [id, p] of this.receivers) {
       if (!p.online && p.lostAt != null && this.now() - p.lostAt > LOST_KEEP_MS) {
-        this.phones.delete(id)
+        this.receivers.delete(id)
         changed = true
       }
     }
@@ -95,7 +95,7 @@ export class PhoneRoom extends EventEmitter<PhoneRoomEvents> {
   }
 
   clear() {
-    this.phones.clear()
+    this.receivers.clear()
     this.approvedNames.clear()
   }
 
@@ -104,14 +104,14 @@ export class PhoneRoom extends EventEmitter<PhoneRoomEvents> {
   //   join   → pending. 스위처가 수락하면 approved + state, 거절하면 rejected
   //   cancel → 요청 취소
   //   수락된 폰만 state를 받고 camera를 바꿀 수 있다
-  connect(link: PhoneLink): PhoneConnection {
+  connect(link: ReceiverLink): ReceiverConnection {
     let id: string | null = null
-    let phone: Phone | null = null
+    let receiver: Receiver | null = null
     // 거절되거나 다른 연결에 밀려나면 이 연결의 항목이 아니다
-    const mine = () => (phone && id && this.phones.get(id) === phone ? phone : null)
+    const mine = () => (receiver && id && this.receivers.get(id) === receiver ? receiver : null)
 
     const receive = (raw: unknown) => {
-      const msg = parsePhoneMessage(raw)
+      const msg = parseReceiverMessage(raw)
       if (!msg) return
 
       if (msg.type === 'ping') {
@@ -130,7 +130,7 @@ export class PhoneRoom extends EventEmitter<PhoneRoomEvents> {
         id = msg.id
         const name = this.approvedNames.get(id)
         if (name != null) {
-          phone = this.attach(id, link, { name, approved: true, camera: msg.camera })
+          receiver = this.attach(id, link, { name, approved: true, camera: msg.camera })
           link.send({ type: 'access', status: 'approved', name })
           this.broadcast()
           this.emit('change')
@@ -144,15 +144,15 @@ export class PhoneRoom extends EventEmitter<PhoneRoomEvents> {
       switch (msg.type) {
         case 'join':
           if (mine()) return // 이미 요청했거나 수락됨
-          phone = this.attach(id, link, { name: msg.name, approved: false, camera: msg.camera })
+          receiver = this.attach(id, link, { name: msg.name, approved: false, camera: msg.camera })
           link.send({ type: 'access', status: 'pending' })
           this.emit('change')
           break
         case 'cancel': {
           const p = mine()
           if (!p || p.approved) return
-          this.phones.delete(id)
-          phone = null
+          this.receivers.delete(id)
+          receiver = null
           link.send({ type: 'access', status: 'none' })
           this.emit('change')
           break
@@ -173,7 +173,7 @@ export class PhoneRoom extends EventEmitter<PhoneRoomEvents> {
       if (!p) return
       if (!p.approved) {
         // 수락 전에 나가면 요청도 없앤다 (다시 들어오면 폰이 다시 요청한다)
-        this.phones.delete(p.id)
+        this.receivers.delete(p.id)
       } else {
         p.online = false
         p.lostAt = this.now()
@@ -186,10 +186,10 @@ export class PhoneRoom extends EventEmitter<PhoneRoomEvents> {
   }
 
   // 같은 폰(id)의 새 연결로 항목을 만든다. 예전 연결이 남아 있으면 끊는다
-  private attach(id: string, link: PhoneLink, fields: Pick<Phone, 'name' | 'approved' | 'camera'>): Phone {
-    const prev = this.phones.get(id)
+  private attach(id: string, link: ReceiverLink, fields: Pick<Receiver, 'name' | 'approved' | 'camera'>): Receiver {
+    const prev = this.receivers.get(id)
     if (prev && prev.link !== link && prev.online) prev.link.terminate()
-    const phone: Phone = {
+    const receiver: Receiver = {
       id,
       link,
       online: true,
@@ -198,8 +198,8 @@ export class PhoneRoom extends EventEmitter<PhoneRoomEvents> {
       requestedAt: this.now(),
       ...fields,
     }
-    this.phones.set(id, phone)
-    return phone
+    this.receivers.set(id, receiver)
+    return receiver
   }
 
   // ---- 내보내기 ----
@@ -219,27 +219,27 @@ export class PhoneRoom extends EventEmitter<PhoneRoomEvents> {
 
   private broadcast() {
     const msg = this.stateMessage()
-    for (const p of this.phones.values()) if (p.approved && p.online) p.link.send(msg)
+    for (const p of this.receivers.values()) if (p.approved && p.online) p.link.send(msg)
   }
 
   // 카메라 번호 -> 지금 보고 있는 사람 이름 (수락됐고 연결된 폰만)
   viewers(): Record<string, string[]> {
     const names: Record<string, string[]> = {}
-    for (const p of this.phones.values()) {
+    for (const p of this.receivers.values()) {
       if (p.approved && p.online && p.camera != null) (names[p.camera] ||= []).push(p.name)
     }
     return names
   }
 
   status(): RoomStatus {
-    const all = [...this.phones.values()]
-    const pending: PhoneRow[] = all
+    const all = [...this.receivers.values()]
+    const pending: ReceiverRow[] = all
       .filter((p) => !p.approved)
       .sort((a, b) => a.requestedAt - b.requestedAt)
-      .map((p): PhoneRow => ({ id: p.id, name: p.name, camera: null, rtt: null, state: 'pending' }))
-    const joined: PhoneRow[] = all
+      .map((p): ReceiverRow => ({ id: p.id, name: p.name, camera: null, rtt: null, state: 'pending' }))
+    const joined: ReceiverRow[] = all
       .filter((p) => p.approved)
-      .map((p): PhoneRow => ({
+      .map((p): ReceiverRow => ({
         id: p.id,
         name: p.name,
         camera: p.camera,
@@ -251,9 +251,9 @@ export class PhoneRoom extends EventEmitter<PhoneRoomEvents> {
     return {
       tally: this.switcher.tally,
       viewers: this.viewers(),
-      phones: [...pending, ...joined],
-      onlinePhones: joined.filter((p) => p.state !== 'lost').length,
-      pendingPhones: pending.length,
+      receivers: [...pending, ...joined],
+      onlineReceivers: joined.filter((p) => p.state !== 'lost').length,
+      pendingReceivers: pending.length,
     }
   }
 }

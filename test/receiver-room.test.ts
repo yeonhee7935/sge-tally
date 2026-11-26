@@ -1,18 +1,18 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { LOST_KEEP_MS, PhoneRoom, type PhoneConnection, type PhoneLink } from '../src/core/phone-room'
+import { LOST_KEEP_MS, ReceiverRoom, type ReceiverConnection, type ReceiverLink } from '../src/core/receiver-room'
 import type { ServerMessage, StateMessage, TallyState } from '../src/shared/protocol'
 
 // 소켓 대신 받은 메시지를 모아 두는 가짜 폰
-class FakePhone {
+class FakeReceiver {
   sent: ServerMessage[] = []
   terminated = false
-  readonly link: PhoneLink = {
+  readonly link: ReceiverLink = {
     send: (m) => this.sent.push(m),
     terminate: () => (this.terminated = true),
   }
-  conn: PhoneConnection
+  conn: ReceiverConnection
 
-  constructor(room: PhoneRoom) {
+  constructor(room: ReceiverRoom) {
     this.conn = room.connect(this.link)
   }
 
@@ -41,138 +41,138 @@ const TALLY: TallyState = {
   inputs: [1, 2, 3].map((id) => ({ id, name: `카메라 ${id}` })),
 }
 
-describe('PhoneRoom', () => {
+describe('ReceiverRoom', () => {
   let now: number
-  let room: PhoneRoom
-  const phone = () => new FakePhone(room)
+  let room: ReceiverRoom
+  const receiver = () => new FakeReceiver(room)
 
   beforeEach(() => {
     now = 1_000_000
-    room = new PhoneRoom(() => now)
+    room = new ReceiverRoom(() => now)
     room.setSwitcher({ connected: true, tally: TALLY })
   })
 
   describe('입장 요청', () => {
     it('hello만 보내면 목록에 오르지 않는다', () => {
-      const a = phone().hello('A')
+      const a = receiver().hello('A')
       expect(a.access).toBe('none')
-      expect(room.status().phones).toEqual([])
+      expect(room.status().receivers).toEqual([])
     })
 
     it('join하면 수락 대기로 오르고, 수락 전에는 탈리 상태를 받지 않는다', () => {
-      const a = phone().hello('A').join('김철수')
+      const a = receiver().hello('A').join('김철수')
       expect(a.access).toBe('pending')
       expect(a.state).toBeUndefined()
-      expect(room.status().phones).toEqual([{ id: 'A', name: '김철수', camera: null, rtt: null, state: 'pending' }])
-      expect(room.status().pendingPhones).toBe(1)
-      expect(room.status().onlinePhones).toBe(0)
+      expect(room.status().receivers).toEqual([{ id: 'A', name: '김철수', camera: null, rtt: null, state: 'pending' }])
+      expect(room.status().pendingReceivers).toBe(1)
+      expect(room.status().onlineReceivers).toBe(0)
     })
 
     it('hello 전에 보낸 join은 무시한다', () => {
-      phone().join('김철수')
-      expect(room.status().phones).toEqual([])
+      receiver().join('김철수')
+      expect(room.status().receivers).toEqual([])
     })
 
     it('수락하면 approved와 탈리 상태를 받는다', () => {
-      const a = phone().hello('A').join('김철수')
+      const a = receiver().hello('A').join('김철수')
       room.approve('A')
       expect(a.last('access')).toEqual({ type: 'access', status: 'approved', name: '김철수' })
       expect(a.state?.program).toEqual([1])
-      expect(room.status().onlinePhones).toBe(1)
+      expect(room.status().onlineReceivers).toBe(1)
     })
 
     it('거절하면 목록에서 빠지고, 다시 요청할 수 있다', () => {
-      const a = phone().hello('A').join('김철수')
+      const a = receiver().hello('A').join('김철수')
       room.reject('A')
       expect(a.access).toBe('rejected')
-      expect(room.status().phones).toEqual([])
+      expect(room.status().receivers).toEqual([])
       a.join('김철수')
       expect(a.access).toBe('pending')
     })
 
     it('취소하면 목록에서 빠진다', () => {
-      const a = phone().hello('A').join('김철수')
+      const a = receiver().hello('A').join('김철수')
       a.conn.receive({ type: 'cancel' })
       expect(a.access).toBe('none')
-      expect(room.status().phones).toEqual([])
+      expect(room.status().receivers).toEqual([])
     })
 
     it('동명이인은 따로 표시되고 따로 수락된다', () => {
-      phone().hello('A').join('김철수')
-      const b = phone().hello('B').join('김철수')
-      expect(room.status().phones).toHaveLength(2)
+      receiver().hello('A').join('김철수')
+      const b = receiver().hello('B').join('김철수')
+      expect(room.status().receivers).toHaveLength(2)
       room.approve('B')
       expect(b.access).toBe('approved')
-      expect(room.status().phones.map((p) => [p.id, p.state])).toEqual([
+      expect(room.status().receivers.map((p) => [p.id, p.state])).toEqual([
         ['A', 'pending'],
         ['B', 'ok'],
       ])
     })
 
     it('수락 전에는 카메라를 바꿀 수 없다', () => {
-      const a = phone().hello('A').join('김철수')
+      const a = receiver().hello('A').join('김철수')
       a.conn.receive({ type: 'camera', camera: 2 })
       room.approve('A')
-      expect(room.status().phones[0].camera).toBeNull()
+      expect(room.status().receivers[0].camera).toBeNull()
     })
   })
 
   describe('연결이 끊길 때', () => {
     it('수락 전에 나가면 요청이 바로 사라진다', () => {
-      const a = phone().hello('A').join('김철수')
+      const a = receiver().hello('A').join('김철수')
       a.conn.close()
-      expect(room.status().phones).toEqual([])
+      expect(room.status().receivers).toEqual([])
     })
 
     it(`수락된 폰은 끊김으로 ${LOST_KEEP_MS / 1000}초 남았다가 사라진다`, () => {
-      const a = phone().hello('A').join('김철수')
+      const a = receiver().hello('A').join('김철수')
       room.approve('A')
       a.conn.close()
-      expect(room.status().phones[0].state).toBe('lost')
-      expect(room.status().onlinePhones).toBe(0)
+      expect(room.status().receivers[0].state).toBe('lost')
+      expect(room.status().onlineReceivers).toBe(0)
 
       now += LOST_KEEP_MS
       room.sweep()
-      expect(room.status().phones).toHaveLength(1)
+      expect(room.status().receivers).toHaveLength(1)
       now += 1
       room.sweep()
-      expect(room.status().phones).toEqual([])
+      expect(room.status().receivers).toEqual([])
     })
 
     it('같은 방송 중에 다시 접속하면 수락 없이 들어온다 (목록에서 사라진 뒤에도)', () => {
-      const a = phone().hello('A').join('김철수')
+      const a = receiver().hello('A').join('김철수')
       room.approve('A')
       a.conn.close()
       now += LOST_KEEP_MS + 1
       room.sweep()
 
-      const again = phone().hello('A', 3)
+      const again = receiver().hello('A', 3)
       expect(again.last('access')).toEqual({ type: 'access', status: 'approved', name: '김철수' })
       expect(again.state).toBeDefined()
-      expect(room.status().phones[0]).toMatchObject({ name: '김철수', camera: 3, state: 'ok' })
+      expect(room.status().receivers[0]).toMatchObject({ name: '김철수', camera: 3, state: 'ok' })
     })
 
     it('같은 폰이 새로 연결하면 예전 연결을 끊는다', () => {
-      const first = phone().hello('A').join('김철수')
+      const first = receiver().hello('A').join('김철수')
       room.approve('A')
-      phone().hello('A')
+      receiver().hello('A')
       expect(first.terminated).toBe(true)
       // 밀려난 연결이 닫혀도 새 연결 항목은 그대로
       first.conn.close()
-      expect(room.status().phones[0].state).toBe('ok')
+      expect(room.status().receivers[0].state).toBe('ok')
     })
 
     it('clear() 하면 수락 기록도 지운다 (새 방송)', () => {
-      phone().hello('A').join('김철수')
+      receiver().hello('A').join('김철수')
       room.approve('A')
       room.clear()
-      expect(phone().hello('A').access).toBe('none')
+      expect(receiver().hello('A').access).toBe('none')
     })
   })
 
   describe('상태', () => {
     function approved(id: string, name: string, camera: number | null) {
-      const p = phone().hello(id).join(name)
+      const p = receiver().hello(id).join(name)
       room.approve(id)
       if (camera != null) p.conn.receive({ type: 'camera', camera })
       return p
@@ -196,27 +196,27 @@ describe('PhoneRoom', () => {
       approved('B', '박민수', null)
       approved('C', '이영희', 1)
       approved('D', '가나다', 3)
-      phone().hello('E').join('정수아')
-      expect(room.status().phones.map((p) => p.name)).toEqual(['정수아', '이영희', '가나다', '최지훈', '박민수'])
+      receiver().hello('E').join('정수아')
+      expect(room.status().receivers.map((p) => p.name)).toEqual(['정수아', '이영희', '가나다', '최지훈', '박민수'])
     })
 
     it(`지연이 500ms를 넘으면 느림`, () => {
       const a = approved('A', '김철수', 1)
       a.conn.receive({ type: 'ping', t: 1, rtt: 640 })
-      expect(room.status().phones[0]).toMatchObject({ rtt: 640, state: 'slow' })
+      expect(room.status().receivers[0]).toMatchObject({ rtt: 640, state: 'slow' })
       a.conn.receive({ type: 'ping', t: 1, rtt: 40 })
-      expect(room.status().phones[0]).toMatchObject({ rtt: 40, state: 'ok' })
+      expect(room.status().receivers[0]).toMatchObject({ rtt: 40, state: 'ok' })
     })
 
     it('ping에는 항상 pong으로 답한다 (수락 전에도)', () => {
-      const a = phone()
+      const a = receiver()
       a.conn.receive({ type: 'ping', t: 123, rtt: null })
       expect(a.last('pong')).toEqual({ type: 'pong', t: 123 })
     })
 
     it('스위처 상태가 바뀌면 수락된 폰에만 보낸다', () => {
       const a = approved('A', '김철수', 1)
-      const waiting = phone().hello('B').join('이영희')
+      const waiting = receiver().hello('B').join('이영희')
       room.setSwitcher({ connected: true, tally: { ...TALLY, program: [2], preview: [3] } })
       expect(a.state?.program).toEqual([2])
       expect(waiting.state).toBeUndefined()

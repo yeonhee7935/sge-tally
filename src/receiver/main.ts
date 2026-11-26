@@ -8,7 +8,7 @@ import {
   type ServerMessage,
   type StateMessage,
 } from '../shared/protocol'
-import { PhoneSocket } from './socket'
+import { ReceiverSocket } from './socket'
 
 type Screen = 'start' | 'waiting' | 'picker' | 'tally'
 type TallyLook = 'program' | 'preview' | 'idle' | 'offline' | 'ended'
@@ -17,7 +17,7 @@ const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getEleme
 
 // ---- 저장해 두는 값: 같은 폰이 다시 접속해도 서버가 알아볼 수 있게 ----
 const store = {
-  phoneId(): string {
+  receiverId(): string {
     let id = localStorage.getItem('tally-id')
     if (!id) {
       id = Math.random().toString(36).slice(2) + Date.now().toString(36)
@@ -32,7 +32,7 @@ const store = {
 }
 
 // ---- 화면 상태 ----
-const phoneId = store.phoneId()
+const receiverId = store.receiverId()
 let camera = store.camera()
 let myName = store.name()
 
@@ -48,12 +48,12 @@ let badKey = false
 let rtt: number | null = null
 let lastLook: TallyLook | null = null
 
-const socket = new PhoneSocket(new URLSearchParams(location.search).get('key') ?? '', {
+const socket = new ReceiverSocket(new URLSearchParams(location.search).get('key') ?? '', {
   open() {
     socketOpen = true
     everOpen = true
     access = null
-    socket.send({ type: 'hello', id: phoneId, camera })
+    socket.send({ type: 'hello', id: receiverId, camera })
     render()
   },
   message: onMessage,

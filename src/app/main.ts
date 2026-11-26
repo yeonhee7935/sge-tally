@@ -15,7 +15,7 @@ import { SettingsStore } from './settings'
 
 // 빌드 결과물(out/) 기준 경로
 const OUT_DIR = __dirname
-const PHONE_DIR = path.join(OUT_DIR, 'phone')
+const RECEIVER_DIR = path.join(OUT_DIR, 'receiver')
 const BIN_DIR = path.join(OUT_DIR, '..', 'bin')
 
 const pidFile = () => path.join(app.getPath('userData'), 'cloudflared.pid')
@@ -46,7 +46,7 @@ async function pushStatus() {
 async function startSession(source: SwitcherSource): Promise<ConnectResult> {
   await stopSession()
   const s = new Session(source, {
-    phoneDir: PHONE_DIR,
+    receiverDir: RECEIVER_DIR,
     tunnel: (port) => new QuickTunnel({ port, binDir: BIN_DIR, pidFile: pidFile() }),
   })
   s.on('log', (m) => console.log(m))
@@ -77,7 +77,7 @@ async function stopSession() {
 
 // 폰이 붙어 있을 때만 종료를 확인한다
 function confirmEnd(): boolean {
-  const count = session?.status().onlinePhones ?? 0
+  const count = session?.status().onlineReceivers ?? 0
   if (!count || !win) return true
   const choice = dialog.showMessageBoxSync(win, {
     type: 'warning',

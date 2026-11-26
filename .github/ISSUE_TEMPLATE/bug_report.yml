@@ -1,0 +1,52 @@
+name: 버그 제보
+description: 오동작이나 오류 제보
+labels: [bug]
+body:
+  - type: textarea
+    id: summary
+    attributes:
+      label: 증상
+      description: 발생한 문제와 기대한 동작
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: 재현 절차
+      placeholder: |
+        1. 데모 모드 시작
+        2. 폰에서 QR 스캔
+        3. 입장 요청
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: 앱 버전
+      placeholder: 1.0.0
+    validations:
+      required: true
+  - type: dropdown
+    id: os
+    attributes:
+      label: 스위처 노트북 OS
+      options:
+        - macOS Apple Silicon
+        - macOS Intel
+        - Windows
+    validations:
+      required: true
+  - type: input
+    id: switcher
+    attributes:
+      label: 스위처 모델
+      placeholder: ATEM Mini Pro, 데모 모드 등
+  - type: input
+    id: phone
+    attributes:
+      label: 폰 기종과 브라우저
+      placeholder: iPhone 15 Safari, Galaxy S24 Chrome 등
+  - type: textarea
+    id: logs
+    attributes:
+      label: 화면 캡처, 로그

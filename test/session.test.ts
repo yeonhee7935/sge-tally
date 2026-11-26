@@ -52,7 +52,7 @@ class FailingSource extends EventEmitter<SwitcherEvents> implements SwitcherSour
   }
 }
 
-const phoneDir = fs.mkdtempSync(path.join(os.tmpdir(), 'tally-session-'))
+const receiverDir = fs.mkdtempSync(path.join(os.tmpdir(), 'tally-session-'))
 
 describe('Session', () => {
   let session: Session | null = null
@@ -64,7 +64,7 @@ describe('Session', () => {
   function start(source: SwitcherSource = new DemoSource(60_000)) {
     let tunnel!: FakeTunnel
     session = new Session(source, {
-      phoneDir,
+      receiverDir,
       tunnel: (port) => (tunnel = new FakeTunnel(port)),
     })
     return { session, tunnel: () => tunnel }
@@ -101,7 +101,7 @@ describe('Session', () => {
     const source = new FailingSource()
     let tunnelMade = false
     session = new Session(source, {
-      phoneDir,
+      receiverDir,
       tunnel: (port) => {
         tunnelMade = true
         return new FakeTunnel(port)

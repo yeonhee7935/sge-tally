@@ -1,66 +1,122 @@
-# SGETally
+# SGE Tally
 
-ATEM 스위처의 PGM(빨강)·Preview(초록) 상태를 카메라맨 폰 브라우저에 띄우는 맥 앱.
-폰은 LTE로 접속하고, 노트북과 같은 네트워크에 있을 필요가 없다. (Cloudflare 임시 터널 사용)
+ATEM 탈리를 카메라맨 스마트폰 브라우저로 전송하는 데스크톱 앱. macOS·Windows 지원.
+
+- QR 스캔만으로 접속
+- Cloudflare Quick Tunnel 기반 외부망 접속
+- 이름 기반 입장 요청, 스위처 승인 후 탈리 수신
+
+## 개요
+
+1. ATEM IP 입력 후 연결
+2. 터널 URL과 세션 키를 담은 QR 표시
+3. 입장 요청 → 승인 → 카메라 선택 → 탈리 수신
+
+## 스크린샷
+
+### 스위처
+
+![연결 화면](docs/screenshots/app-connect.png)
+
+![방송 화면](docs/screenshots/app-live.png)
+
+### 카메라맨
+
+| 입장 요청                                        | 승인 대기                                           | 카메라 선택                                          |
+| ------------------------------------------------ | --------------------------------------------------- | ---------------------------------------------------- |
+| ![입장 요청](docs/screenshots/receiver-join.png) | ![승인 대기](docs/screenshots/receiver-waiting.png) | ![카메라 선택](docs/screenshots/receiver-picker.png) |
+
+| ON AIR                                         | PREVIEW                                           | STANDBY                                           |
+| ---------------------------------------------- | ------------------------------------------------- | ------------------------------------------------- |
+| ![ON AIR](docs/screenshots/receiver-onair.png) | ![PREVIEW](docs/screenshots/receiver-preview.png) | ![STANDBY](docs/screenshots/receiver-standby.png) |
+
+## 아키텍처
+
+```mermaid
+flowchart LR
+    ATEM[ATEM 스위처]
+
+    subgraph PC[스위처 노트북]
+        UI[앱 화면]
+        CORE[SGE Tally 코어<br/>세션 · 입장 승인]
+        SRV[폰 서버<br/>127.0.0.1]
+        CF[cloudflared]
+    end
+
+    EDGE[Cloudflare<br/>trycloudflare.com]
+    PHONE[카메라맨 폰<br/>브라우저]
+
+    ATEM <-->|ATEM 프로토콜 · LAN| CORE
+    UI <-->|IPC| CORE
+    CORE <--> SRV
+    SRV <-->|HTTP · WebSocket| CF
+    CF <-->|Quick Tunnel| EDGE
+    EDGE <-->|HTTPS · WebSocket · LTE| PHONE
+```
+
+| 구간           | 방식                         | 내용                                |
+| -------------- | ---------------------------- | ----------------------------------- |
+| ATEM ↔ 코어    | atem-connection, LAN         | PGM·PVW, 입력 목록 수신             |
+| 앱 화면 ↔ 코어 | Electron IPC                 | 상태 표시, 승인·거절, 세션 제어     |
+| 폰 서버 ↔ 폰   | WebSocket, Quick Tunnel 경유 | 입장 요청, 탈리 전송, 지연시간 측정 |
+
+- 폰 서버는 loopback에만 바인딩, 외부 접근은 터널로 일원화
+- 접속 URL에 세션 키 포함, 세션마다 새로 발급
+
+### 입장 승인 시퀀스
+
+```mermaid
+sequenceDiagram
+    participant P as 폰
+    participant S as 폰 서버
+    participant A as 스위처 앱
+
+    P->>S: WebSocket 연결, 세션 키
+    P->>S: hello
+    S-->>P: access none
+    P->>S: join name
+    S-->>P: access pending
+    S-->>A: 승인 요청 표시
+    A->>S: 승인
+    S-->>P: access approved, state
+    loop 탈리 변경 시
+        S-->>P: state
+    end
+    loop 2초 주기
+        P->>S: ping
+        S-->>P: pong
+    end
+```
+
+- `state`는 승인된 클라이언트에만 전송
+- 6초간 메시지가 없으면 연결 종료 처리
+- Close code: `4001` 세션 키 불일치, `4002` 세션 종료
 
 ## 개발
 
-TypeScript로 작성하고 esbuild로 `out/`에 빌드한다. 아래 실행 명령은 빌드를 먼저 한다.
-
 ```bash
-npm install        # cloudflared 실행 파일도 bin/에 같이 받는다
-npm run app        # 데스크톱 앱 실행
-npm run demo       # 터미널 버전, ATEM 없이 데모
-npm run cli -- --atem 192.168.10.240   # 터미널 버전, ATEM 연결
+npm install          # 의존성, cloudflared 바이너리
+npm run app          # 데스크톱 앱
+npm run demo         # CLI, 데모 소스
+npm run cli -- --atem <IP>
 
-npm run check      # 타입 검사 + 테스트 (설치 파일을 만들기 전에 자동으로 돈다)
-npm test           # 테스트만
-npm run watch      # 고칠 때마다 다시 빌드
-npm run smoke      # 화면 점검: 연결 화면부터 폰 화면까지 캡처해 dist/smoke/에 저장
+npm run check        # 타입 검사, 테스트
+npm run watch        # 증분 빌드
+npm run smoke        # 화면 캡처 → dist/smoke/
+npm run format       # Prettier
 ```
 
-## 설치 파일 만들기
+- 빌드: esbuild → `out/`
+- 테스트: Vitest. 프로토콜, `receiver-room`, `receiver-server`, `session` 대상
+- 실기기 연동과 UI: `npm run smoke`로 확인
+
+## 배포
 
 ```bash
-npm run dist:mac   # dist/SGE-Tally-<버전>-mac-arm64.dmg, mac-x64.dmg
-npm run dist:win   # dist/SGE-Tally-<버전>-win-x64.exe
+npm run dist:mac   # dmg: arm64, x64
+npm run dist:win   # exe: x64
 ```
 
-운영체제별로 맞는 cloudflared가 설치 파일 안에 들어간다. 맥에서 두 가지 모두 만들 수 있다.
-코드 서명은 하지 않았다. 다른 맥으로 옮긴 경우 처음 열 때 시스템 설정 → 개인정보 보호 및 보안 → "그래도 열기"를 눌러야 하고, 윈도우는 "추가 정보 → 실행"을 눌러야 한다.
-앱 이름(SGE Tally)은 영문이어야 한다. 한글 이름이면 맥에서 실행 직후 꺼진다. 설치 파일 이름은 SGE-Tally로 하이픈을 쓴다.
+## 기여
 
-## 구조
-
-의존 방향은 한쪽이다: `app/`·`cli.ts` → `core/` → `shared/`. `core/`는 Electron을 모르고, `phone/`·`app/renderer/`는 `shared/`의 타입만 쓴다.
-
-| 위치                             | 역할                                                                                           |
-| -------------------------------- | ---------------------------------------------------------------------------------------------- |
-| `src/shared/protocol.ts`         | 폰 ↔ 서버 메시지 정의와 검사. 서버와 폰 페이지가 함께 쓴다                                     |
-| `src/shared/status.ts`, `api.ts` | 앱 화면에 보내는 상태, preload가 여는 API·IPC 채널                                             |
-| `src/core/switcher/`             | 스위처 공통 인터페이스(`source.ts`)와 ATEM·데모 구현. 새 스위처(OBS 등)는 여기에 파일을 더한다 |
-| `src/core/tunnel/`               | 터널 공통 인터페이스(`provider.ts`)와 임시 터널(cloudflared) 구현                              |
-| `src/core/phone-room.ts`         | 폰 목록, 입장 요청·수락·거절, 끊김, 탈리 전달. 네트워크를 몰라서 단독으로 테스트한다           |
-| `src/core/phone-server.ts`       | 폰 페이지와 WebSocket을 여는 웹 서버 (127.0.0.1에서만)                                         |
-| `src/core/session.ts`            | 방송 한 번 = 스위처 + 폰 관리 + 웹 서버 + 터널                                                 |
-| `src/app/`                       | 데스크톱 앱 main 프로세스, preload, 설정, 화면(`renderer/`)                                    |
-| `src/phone/`                     | 카메라맨 폰 화면                                                                               |
-| `src/cli.ts`                     | 터미널에서 쓰는 버전                                                                           |
-| `test/`                          | Vitest 테스트                                                                                  |
-| `scripts/`                       | 빌드, cloudflared 받기, 화면 점검                                                              |
-
-## 입장 수락
-
-카메라맨은 QR로 들어와 이름을 적고 입장을 요청한다. 스위처가 앱의 "접속 기기" 목록에서 [수락]해야 탈리를 받는다.
-수락 전에는 카메라 목록이나 PGM·Preview 상태를 폰에 보내지 않는다.
-한 번 수락된 폰은 같은 방송 안에서 다시 접속하면 바로 들어온다. 방송을 새로 시작하면 다시 수락해야 한다.
-터미널 버전(`npm run demo`, `npm run cli`)에서는 `a 번호`로 수락, `r 번호`로 거절한다.
-
-## 폰 화면 색
-
-| 색   | 의미                    |
-| ---- | ----------------------- |
-| 빨강 | 송출 중 (ON AIR)        |
-| 초록 | 대기 (PREVIEW)          |
-| 검정 | 사용 안 함              |
-| 회색 | 서버나 스위처 연결 끊김 |
+이슈와 PR 환영. [CONTRIBUTING.md](CONTRIBUTING.md) 참고.

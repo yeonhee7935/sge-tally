@@ -3,13 +3,13 @@
 
 import { EventEmitter } from 'node:events'
 import type { SessionStatus } from '../shared/status'
-import { PhoneRoom } from './phone-room'
-import { PhoneServer } from './phone-server'
+import { ReceiverRoom } from './receiver-room'
+import { ReceiverServer } from './receiver-server'
 import type { SwitcherSource } from './switcher/source'
 import type { TunnelFactory, TunnelProvider } from './tunnel/provider'
 
 export interface SessionOptions {
-  phoneDir: string
+  receiverDir: string
   tunnel: TunnelFactory
 }
 
@@ -19,8 +19,8 @@ export interface SessionEvents {
 }
 
 export class Session extends EventEmitter<SessionEvents> {
-  readonly room = new PhoneRoom()
-  readonly server: PhoneServer
+  readonly room = new ReceiverRoom()
+  readonly server: ReceiverServer
   private tunnel: TunnelProvider | null = null
 
   constructor(
@@ -28,7 +28,7 @@ export class Session extends EventEmitter<SessionEvents> {
     private readonly opts: SessionOptions,
   ) {
     super()
-    this.server = new PhoneServer(this.room, { phoneDir: opts.phoneDir })
+    this.server = new ReceiverServer(this.room, { receiverDir: opts.receiverDir })
   }
 
   // 스위처에 먼저 붙어 보고, 붙으면 웹 서버와 터널을 연다. 스위처 연결에 실패하면 예외
