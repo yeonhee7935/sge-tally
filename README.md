@@ -113,10 +113,20 @@ npm run format       # Prettier
 ## 배포
 
 ```bash
-npm run dist:mac   # dmg: arm64, x64
-npm run dist:win   # exe: x64
+npm run release              # patch 버전 배포
+npm run release -- minor     # minor, major 지정
+npm run release -- --no-bump # 현재 버전 그대로 배포
+npm run release -- --dry-run # dist/에 빌드만
 ```
+
+- main 브랜치에서 실행. 버전 태그 푸시, macOS·Windows 빌드, GitHub Releases 공개까지 일괄 처리
+- 앱은 시작 시 새 버전을 확인하고 연결 화면에서 설치
+- macOS 서명·공증: 키체인의 Developer ID 인증서와 notarytool 프로필 `sge-tally` 사용
 
 ## 기여
 
 이슈와 PR 환영. [CONTRIBUTING.md](CONTRIBUTING.md) 참고.
+
+## 라이선스
+
+[MIT](LICENSE)

@@ -25,6 +25,18 @@ app.whenReady().then(async () => {
   win.webContents.setBackgroundThrottling(false)
   await shot(win, '1-connect')
 
+  // 업데이트 안내 (main에서 보내는 상태를 흉내)
+  for (const [name, status] of [
+    ['1b-update-downloading', { state: 'downloading', version: '1.0.1', percent: 40 }],
+    ['1c-update-ready', { state: 'ready', version: '1.0.1' }],
+    ['1d-update-manual', { state: 'manual', version: '1.0.1' }],
+  ]) {
+    win.webContents.send('update', status)
+    await wait(200)
+    await shot(win, name)
+  }
+  win.webContents.send('update', { state: 'none' })
+
   // 연결 실패 화면 (응답 없는 IP)
   await js(win, `document.getElementById('ip').value='10.255.255.1'; document.getElementById('connect-btn').click()`)
   await wait(500)

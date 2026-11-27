@@ -15,6 +15,12 @@ const api: TallyApi = {
   onStatus: (cb) => {
     ipcRenderer.on(IPC.status, (_e, s) => cb(s))
   },
+  getUpdate: () => ipcRenderer.invoke(IPC.getUpdate),
+  installUpdate: () => ipcRenderer.invoke(IPC.installUpdate),
+  openDownload: () => ipcRenderer.invoke(IPC.openDownload),
+  onUpdate: (cb) => {
+    ipcRenderer.on(IPC.update, (_e, s) => cb(s))
+  },
 }
 
 contextBridge.exposeInMainWorld('tally', api)

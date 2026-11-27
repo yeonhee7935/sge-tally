@@ -16,7 +16,22 @@ export const IPC = {
   copy: 'copy',
   openNetworkSettings: 'open-network-settings',
   status: 'status', // main → renderer 푸시
+  update: 'update', // main → renderer 푸시
+  getUpdate: 'get-update',
+  installUpdate: 'install-update',
+  openDownload: 'open-download',
 } as const
+
+// 자동 업데이트 상태
+//   none       새 버전 없음, 확인 전, 개발 실행
+//   downloading 내려받는 중
+//   ready      설치 준비 완료. 재시작하면 설치
+//   manual     자동 설치 불가 환경(서명 없는 macOS). 다운로드 페이지 안내
+export type UpdateStatus =
+  | { state: 'none' }
+  | { state: 'downloading'; version: string; percent: number }
+  | { state: 'ready'; version: string }
+  | { state: 'manual'; version: string }
 
 export interface Settings {
   atemIp?: string
@@ -34,4 +49,8 @@ export interface TallyApi {
   copy(text: string): Promise<void>
   openNetworkSettings(): Promise<void>
   onStatus(cb: (status: AppStatus | null) => void): void
+  getUpdate(): Promise<UpdateStatus>
+  installUpdate(): Promise<void>
+  openDownload(): Promise<void>
+  onUpdate(cb: (status: UpdateStatus) => void): void
 }

@@ -12,6 +12,7 @@ import { SwitcherError, type SwitcherSource } from '../core/switcher/source'
 import { cleanupLeftover } from '../core/tunnel/cloudflared'
 import { QuickTunnel } from '../core/tunnel/quick-tunnel'
 import { SettingsStore } from './settings'
+import { Updater } from './updater'
 
 // 빌드 결과물(out/) 기준 경로
 const OUT_DIR = __dirname
@@ -26,6 +27,8 @@ let session: Session | null = null
 let blockerId: number | null = null
 let qr: { link: string; data: string } | null = null
 let quitting = false
+// 방송 중에는 업데이트를 설치하지 않는다
+const updater = new Updater(() => session != null)
 
 function send(channel: string, payload: unknown) {
   if (win && !win.isDestroyed()) win.webContents.send(channel, payload)
@@ -116,6 +119,10 @@ function registerIpc() {
         : 'x-apple.systempreferences:com.apple.preference.security?Privacy_LocalNetwork',
     ),
   )
+  ipcMain.handle(IPC.getUpdate, () => updater.status())
+  ipcMain.handle(IPC.installUpdate, () => updater.install())
+  ipcMain.handle(IPC.openDownload, () => updater.openDownload())
+  updater.on('status', (s) => send(IPC.update, s))
 }
 
 function createWindow() {
@@ -150,6 +157,7 @@ void app.whenReady().then(() => {
   cleanupLeftover(pidFile())
   registerIpc()
   createWindow()
+  updater.start()
 })
 
 // 창이 하나뿐인 앱이라 창을 닫으면 앱도 끈다

@@ -162,6 +162,26 @@ input:focus {
   color: var(--muted);
   font-size: 13px;
 }
+.update {
+  position: absolute;
+  top: 24px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 8px 8px 16px;
+  border-radius: 999px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  font-size: 13px;
+}
+.update:not(:has(button)) {
+  padding-right: 16px;
+}
+.update button {
+  padding: 5px 12px;
+  border-radius: 999px;
+  font-size: 13px;
+}
 
 /* 방송 화면 */
 #live {
