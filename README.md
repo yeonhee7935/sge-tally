@@ -1,52 +1,48 @@
 # SGE Tally
 
-ATEM 탈리를 카메라맨 스마트폰 브라우저로 전송하는 데스크톱 앱. macOS·Windows 지원.
+A lightweight ATEM tally monitoring app for mobile browsers.
 
-- QR 스캔만으로 접속
-- Cloudflare Quick Tunnel 기반 외부망 접속
-- 이름 기반 입장 요청, 스위처 승인 후 탈리 수신
+## Workflow
 
-## 개요
+1. Enter the ATEM IP address and connect.
+2. Get a tunnel URL.
+3. Request access → Get approved → Select a camera → Receive tally updates.
 
-1. ATEM IP 입력 후 연결
-2. 터널 URL과 세션 키를 담은 QR 표시
-3. 입장 요청 → 승인 → 카메라 선택 → 탈리 수신
+## Screenshots
 
-## 스크린샷
+### Switcher
 
-### 스위처
+![Connection screen](docs/screenshots/app-connect.png)
 
-![연결 화면](docs/screenshots/app-connect.png)
+![Live screen](docs/screenshots/app-live.png)
 
-![방송 화면](docs/screenshots/app-live.png)
+### Camera Operator
 
-### 카메라맨
+| Join Request | Waiting for Approval | Camera Selection |
+| --- | --- | --- |
+| ![Join request](docs/screenshots/receiver-join.png) | ![Waiting for approval](docs/screenshots/receiver-waiting.png) | ![Camera selection](docs/screenshots/receiver-picker.png) |
 
-| 입장 요청                                        | 승인 대기                                           | 카메라 선택                                          |
-| ------------------------------------------------ | --------------------------------------------------- | ---------------------------------------------------- |
-| ![입장 요청](docs/screenshots/receiver-join.png) | ![승인 대기](docs/screenshots/receiver-waiting.png) | ![카메라 선택](docs/screenshots/receiver-picker.png) |
-
-| ON AIR                                         | PREVIEW                                           | STANDBY                                           |
-| ---------------------------------------------- | ------------------------------------------------- | ------------------------------------------------- |
+| ON AIR | PREVIEW | STANDBY |
+| --- | --- | --- |
 | ![ON AIR](docs/screenshots/receiver-onair.png) | ![PREVIEW](docs/screenshots/receiver-preview.png) | ![STANDBY](docs/screenshots/receiver-standby.png) |
 
-## 아키텍처
+## Architecture
 
 ```mermaid
 flowchart LR
-    ATEM[ATEM 스위처]
+    ATEM[ATEM Switcher]
 
-    subgraph PC[스위처 노트북]
-        UI[앱 화면]
-        CORE[SGE Tally 코어<br/>세션 · 입장 승인]
-        SRV[리시버 서버<br/>127.0.0.1]
+    subgraph PC[Switcher Laptop]
+        UI[App UI]
+        CORE[SGE Tally Core<br/>Sessions · Access Control]
+        SRV[Receiver Server<br/>127.0.0.1]
         CF[cloudflared]
     end
 
     EDGE[Cloudflare<br/>trycloudflare.com]
-    RX[리시버<br/>카메라맨 브라우저]
+    RX[Receiver<br/>Camera Operator's Browser]
 
-    ATEM <-->|ATEM 프로토콜 · LAN| CORE
+    ATEM <-->|ATEM Protocol · LAN| CORE
     UI <-->|IPC| CORE
     CORE <--> SRV
     SRV <-->|HTTP · WebSocket| CF
@@ -54,79 +50,81 @@ flowchart LR
     EDGE <-->|HTTPS · WebSocket · LTE| RX
 ```
 
-| 구간                 | 방식                         | 내용                                |
-| -------------------- | ---------------------------- | ----------------------------------- |
-| ATEM ↔ 코어          | atem-connection, LAN         | PGM·PVW, 입력 목록 수신             |
-| 앱 화면 ↔ 코어       | Electron IPC                 | 상태 표시, 승인·거절, 세션 제어     |
-| 리시버 서버 ↔ 리시버 | WebSocket, Quick Tunnel 경유 | 입장 요청, 탈리 전송, 지연시간 측정 |
+| Connection | Protocol | Description |
+| --- | --- | --- |
+| ATEM ↔ Core | atem-connection, LAN | Receives PGM/PVW states and input list |
+| App UI ↔ Core | Electron IPC | Displays status, handles access requests, and controls sessions |
+| Receiver Server ↔ Receiver | WebSocket via Quick Tunnel | Handles access requests, tally updates, and latency measurements |
 
-- 리시버 서버는 loopback에만 바인딩, 외부 접근은 터널로 일원화
-- 접속 URL에 세션 키 포함, 세션마다 새로 발급
+- The receiver server binds to loopback only. All external access is routed through the tunnel.
+- The access URL contains a session key, which is newly generated for each session.
 
-### 입장 승인 시퀀스
+### Access Approval Sequence
 
 ```mermaid
 sequenceDiagram
-    participant P as 리시버
-    participant S as 리시버 서버
-    participant A as 스위처 앱
+    participant P as Receiver
+    participant S as Receiver Server
+    participant A as Switcher App
 
-    P->>S: WebSocket 연결, 세션 키
+    P->>S: WebSocket connection with session key
     P->>S: hello
     S-->>P: access none
     P->>S: join name
     S-->>P: access pending
-    S-->>A: 승인 요청 표시
-    A->>S: 승인
+    S-->>A: Display access request
+    A->>S: Approve
     S-->>P: access approved, state
-    loop 탈리 변경 시
+    loop On tally changes
         S-->>P: state
     end
-    loop 2초 주기
+    loop Every 2 seconds
         P->>S: ping
         S-->>P: pong
     end
 ```
 
-- `state`는 승인된 클라이언트에만 전송
-- 6초간 메시지가 없으면 연결 종료 처리
-- Close code: `4001` 세션 키 불일치, `4002` 세션 종료
+- `state` messages are sent only to approved clients.
+- Connections are closed after 6 seconds of inactivity.
+- WebSocket close codes:
+  - `4001`: Session key mismatch
+  - `4002`: Session ended
 
-## 개발
+## Development
 
 ```bash
-npm install          # 의존성, cloudflared 바이너리
-npm run app          # 데스크톱 앱
-npm run demo         # CLI, 데모 소스
+npm install          # Install dependencies and cloudflared binary
+npm run app          # Launch desktop app
+npm run demo         # Run CLI with demo source
 npm run cli -- --atem <IP>
 
-npm run check        # 타입 검사, 테스트
-npm run watch        # 증분 빌드
-npm run smoke        # 화면 캡처 → dist/smoke/
-npm run format       # Prettier
+npm run check        # Type checking and tests
+npm run watch        # Incremental build
+npm run smoke        # Capture screenshots → dist/smoke/
+npm run format      # Prettier
 ```
 
-- 빌드: esbuild → `out/`
-- 테스트: Vitest. 프로토콜, `receiver-room`, `receiver-server`, `session` 대상
-- 실기기 연동과 UI: `npm run smoke`로 확인
+- Build: esbuild → `out/`
+- Tests: Vitest, covering the protocol, `receiver-room`, `receiver-server`, and `session`
+- Hardware integration and UI: verified with `npm run smoke`
 
-## 배포
+## Release
 
 ```bash
-npm run release              # patch 버전 배포
-npm run release -- minor     # minor, major 지정
-npm run release -- --no-bump # 현재 버전 그대로 배포
-npm run release -- --dry-run # dist/에 빌드만
+npm run release              # Release a patch version
+npm run release -- minor     # Specify minor or major
+npm run release -- --no-bump # Release without changing the version
+npm run release -- --dry-run # Build to dist/ only
 ```
 
-- main 브랜치에서 실행. 버전 태그 푸시, macOS·Windows 빌드, GitHub Releases 공개까지 일괄 처리
-- 앱은 시작 시 새 버전을 확인하고 연결 화면에서 설치
-- macOS 서명·공증: 키체인의 Developer ID 인증서와 notarytool 프로필 `sge-tally` 사용
+- Run from the `main` branch. The release process handles version tagging, tag push, macOS and Windows builds, and publishing to GitHub Releases.
+- The app checks for updates on startup. Updates can be installed from the connection screen.
+- macOS signing and notarization: uses a Developer ID certificate from Keychain and the `sge-tally` notarytool profile.
 
-## 기여
+## Contributing
 
-이슈와 PR 환영. [CONTRIBUTING.md](CONTRIBUTING.md) 참고.
+Issues and pull requests are welcome. See [CONTRIBUTING.md](CONTRIBUTING.md).
 
-## 라이선스
+## License
 
 [MIT](LICENSE)
